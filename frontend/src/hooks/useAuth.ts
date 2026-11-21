@@ -29,8 +29,13 @@ const useAuth = () => {
   const signUpMutation = useMutation({
     mutationFn: (data: UserRegister) =>
       UsersService.registerUser({ body: data }),
-    onSuccess: () => {
-      navigate({ to: "/login" })
+    onSuccess: async (_, variables) => {
+      try {
+        await login({ username: variables.email, password: variables.password })
+        navigate({ to: "/dashboard" })
+      } catch {
+        navigate({ to: "/dashboard" })
+      }
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
@@ -48,7 +53,7 @@ const useAuth = () => {
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: () => {
-      navigate({ to: "/" })
+      navigate({ to: "/dashboard" })
     },
     onError: handleError.bind(showErrorToast),
   })

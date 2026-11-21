@@ -10,17 +10,47 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as LayoutRouteImport } from './routes/_layout'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as ConfigRouteImport } from './routes/config'
+import { Route as DangerRouteImport } from './routes/danger'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as ConfigIndexRouteImport } from './routes/config.index'
+import { Route as ConfigAccountRouteImport } from './routes/config.account'
+import { Route as ConfigDangerRouteImport } from './routes/config.danger'
+import { Route as ConfigSecurityRouteImport } from './routes/config.security'
+import { Route as SIdRouteImport } from './routes/s.$id'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfigRoute = ConfigRouteImport.update({
+  id: '/config',
+  path: '/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DangerRoute = DangerRouteImport.update({
+  id: '/danger',
+  path: '/danger',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -36,6 +66,11 @@ const RecoverPasswordRoute = RecoverPasswordRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecurityRoute = SecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignupRoute = SignupRouteImport.update({
@@ -63,79 +98,168 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const ConfigIndexRoute = ConfigIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ConfigRoute,
+} as any)
+const ConfigAccountRoute = ConfigAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => ConfigRoute,
+} as any)
+const ConfigDangerRoute = ConfigDangerRouteImport.update({
+  id: '/danger',
+  path: '/danger',
+  getParentRoute: () => ConfigRoute,
+} as any)
+const ConfigSecurityRoute = ConfigSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => ConfigRoute,
+} as any)
+const SIdRoute = SIdRouteImport.update({
+  id: '/s/$id',
+  path: '/s/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
+  '/account': typeof AccountRoute
+  '/config': typeof ConfigRouteWithChildren
+  '/danger': typeof DangerRoute
+  '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/config/account': typeof ConfigAccountRoute
+  '/config/danger': typeof ConfigDangerRoute
+  '/config/security': typeof ConfigSecurityRoute
+  '/s/$id': typeof SIdRoute
+  '/config/': typeof ConfigIndexRoute
 }
 export interface FileRoutesByTo {
+  '/account': typeof AccountRoute
+  '/danger': typeof DangerRoute
+  '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/config/account': typeof ConfigAccountRoute
+  '/config/danger': typeof ConfigDangerRoute
+  '/config/security': typeof ConfigSecurityRoute
+  '/s/$id': typeof SIdRoute
   '/': typeof LayoutIndexRoute
+  '/config': typeof ConfigIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_layout': typeof LayoutRouteWithChildren
+  '/account': typeof AccountRoute
+  '/config': typeof ConfigRouteWithChildren
+  '/danger': typeof DangerRoute
+  '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/security': typeof SecurityRoute
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/items': typeof LayoutItemsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
+  '/config/account': typeof ConfigAccountRoute
+  '/config/danger': typeof ConfigDangerRoute
+  '/config/security': typeof ConfigSecurityRoute
+  '/s/$id': typeof SIdRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/config/': typeof ConfigIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/config'
+    | '/danger'
+    | '/dashboard'
     | '/login'
     | '/recover-password'
     | '/reset-password'
+    | '/security'
     | '/signup'
     | '/admin'
     | '/items'
     | '/settings'
+    | '/config/account'
+    | '/config/danger'
+    | '/config/security'
+    | '/s/$id'
+    | '/config/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/account'
+    | '/danger'
+    | '/dashboard'
     | '/login'
     | '/recover-password'
     | '/reset-password'
+    | '/security'
     | '/signup'
     | '/admin'
     | '/items'
     | '/settings'
+    | '/config/account'
+    | '/config/danger'
+    | '/config/security'
+    | '/s/$id'
     | '/'
+    | '/config'
   id:
     | '__root__'
     | '/_layout'
+    | '/account'
+    | '/config'
+    | '/danger'
+    | '/dashboard'
     | '/login'
     | '/recover-password'
     | '/reset-password'
+    | '/security'
     | '/signup'
     | '/_layout/admin'
     | '/_layout/items'
     | '/_layout/settings'
+    | '/config/account'
+    | '/config/danger'
+    | '/config/security'
+    | '/s/$id'
     | '/_layout/'
+    | '/config/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   LayoutRoute: typeof LayoutRouteWithChildren
+  AccountRoute: typeof AccountRoute
+  ConfigRoute: typeof ConfigRouteWithChildren
+  DangerRoute: typeof DangerRoute
+  DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   RecoverPasswordRoute: typeof RecoverPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SecurityRoute: typeof SecurityRoute
   SignupRoute: typeof SignupRoute
+  SIdRoute: typeof SIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -145,6 +269,34 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof LayoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/config': {
+      id: '/config'
+      path: '/config'
+      fullPath: '/config'
+      preLoaderRoute: typeof ConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/danger': {
+      id: '/danger'
+      path: '/danger'
+      fullPath: '/danger'
+      preLoaderRoute: typeof DangerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -166,6 +318,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/security': {
+      id: '/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signup': {
@@ -203,6 +362,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/config/': {
+      id: '/config/'
+      path: '/'
+      fullPath: '/config/'
+      preLoaderRoute: typeof ConfigIndexRouteImport
+      parentRoute: typeof ConfigRoute
+    }
+    '/config/account': {
+      id: '/config/account'
+      path: '/account'
+      fullPath: '/config/account'
+      preLoaderRoute: typeof ConfigAccountRouteImport
+      parentRoute: typeof ConfigRoute
+    }
+    '/config/danger': {
+      id: '/config/danger'
+      path: '/danger'
+      fullPath: '/config/danger'
+      preLoaderRoute: typeof ConfigDangerRouteImport
+      parentRoute: typeof ConfigRoute
+    }
+    '/config/security': {
+      id: '/config/security'
+      path: '/security'
+      fullPath: '/config/security'
+      preLoaderRoute: typeof ConfigSecurityRouteImport
+      parentRoute: typeof ConfigRoute
+    }
+    '/s/$id': {
+      id: '/s/$id'
+      path: '/s/$id'
+      fullPath: '/s/$id'
+      preLoaderRoute: typeof SIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -223,12 +417,35 @@ const LayoutRouteChildren: LayoutRouteChildren = {
 const LayoutRouteWithChildren =
   LayoutRoute._addFileChildren(LayoutRouteChildren)
 
+interface ConfigRouteChildren {
+  ConfigAccountRoute: typeof ConfigAccountRoute
+  ConfigDangerRoute: typeof ConfigDangerRoute
+  ConfigSecurityRoute: typeof ConfigSecurityRoute
+  ConfigIndexRoute: typeof ConfigIndexRoute
+}
+
+const ConfigRouteChildren: ConfigRouteChildren = {
+  ConfigAccountRoute: ConfigAccountRoute,
+  ConfigDangerRoute: ConfigDangerRoute,
+  ConfigSecurityRoute: ConfigSecurityRoute,
+  ConfigIndexRoute: ConfigIndexRoute,
+}
+
+const ConfigRouteWithChildren =
+  ConfigRoute._addFileChildren(ConfigRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   LayoutRoute: LayoutRouteWithChildren,
+  AccountRoute: AccountRoute,
+  ConfigRoute: ConfigRouteWithChildren,
+  DangerRoute: DangerRoute,
+  DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   RecoverPasswordRoute: RecoverPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SecurityRoute: SecurityRoute,
   SignupRoute: SignupRoute,
+  SIdRoute: SIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

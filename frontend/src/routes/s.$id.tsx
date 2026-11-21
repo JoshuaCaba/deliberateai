@@ -1,0 +1,403 @@
+import { useQuery } from "@tanstack/react-query"
+import {
+  createFileRoute,
+  Link,
+  redirect,
+  useNavigate,
+} from "@tanstack/react-router"
+import { ArrowLeft, Clock, LogOut, Sparkles, Terminal } from "lucide-react"
+import * as React from "react"
+import { Provider, useDispatch, useSelector } from "react-redux"
+
+import { SessionsService } from "@/client"
+import { CodeEditorPanel } from "@/components/Session/CodeEditorPanel"
+import { VoiceOrb } from "@/components/Session/VoiceOrb"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { isLoggedIn } from "@/hooks/useAuth"
+import { type RootState, store } from "@/store"
+import {
+  endSession,
+  initSession,
+  setBotState,
+  setExercise,
+  setLayoutMode,
+  startTimer,
+  tickTimer,
+} from "@/store/sessionSlice"
+
+export const Route = createFileRoute("/s/$id")({
+  beforeLoad: async () => {
+    if (!isLoggedIn()) {
+      throw redirect({
+        to: "/login",
+      })
+    }
+  },
+  head: () => ({
+    meta: [
+      {
+        title: "Tutor Adaptativo - Deliberate AI",
+      },
+    ],
+  }),
+  component: SessionPageWrapper,
+})
+
+function SessionPageWrapper() {
+  return (
+    <Provider store={store}>
+      <SessionWorkspace />
+    </Provider>
+  )
+}
+
+function SessionWorkspace() {
+  const { id } = Route.useParams()
+  const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const ws = React.useRef<WebSocket | null>(null)
+
+  const { data: sessionData } = useQuery({
+    queryKey: ["session", id],
+    queryFn: async () => {
+      const res = await SessionsService.readSession({ path: { id } })
+      return res.data
+    },
+  })
+
+  const tech = (sessionData?.technology || "python").toLowerCase()
+
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [lastEvaluation, setLastEvaluation] = React.useState<{
+    passed: boolean
+    feedback: string
+    error_category?: string
+  } | null>(null)
+
+  const {
+    layoutMode,
+    botState,
+    botMessage,
+    currentExercise,
+    elapsedSeconds,
+    isTimerActive,
+    sessionEnded,
+  } = useSelector((state: RootState) => state.session)
+
+  // 1. Control del temporizador de 30 minutos (1800 segundos)
+  React.useEffect(() => {
+    let interval: NodeJS.Timeout | null = null
+    if (isTimerActive && elapsedSeconds < 1800) {
+      interval = setInterval(() => {
+        dispatch(tickTimer())
+      }, 1000)
+    }
+    return () => {
+      if (interval) clearInterval(interval)
+    }
+  }, [isTimerActive, elapsedSeconds, dispatch])
+
+  // 2. Conexión WebSocket interactiva
+  React.useEffect(() => {
+    dispatch(initSession({ sessionId: id, technology: tech }))
+
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+    // Route to FastAPI port 8000 when developing with Vite dev server on 5173
+    const host =
+      window.location.port === "5173"
+        ? `${window.location.hostname}:8000`
+        : window.location.host
+    const wsUrl = `${protocol}//${host}/ws/session/${id}`
+
+    const socket = new WebSocket(wsUrl)
+    ws.current = socket
+
+    socket.onopen = () => {
+      console.log(`[WebSocket] Conectado a la sesión ${id}`)
+    }
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        switch (data.type) {
+          case "BOT_STATUS":
+            dispatch(setBotState({ state: "SPEAKING", message: data.message }))
+            break
+
+          case "START_EXERCISE":
+            dispatch(setExercise(data.exercise))
+            dispatch(
+              setBotState({ state: "IDLE", message: data.exercise.prompt }),
+            )
+            setLastEvaluation(null)
+            break
+
+          case "NEXT_EXERCISE":
+            setIsSubmitting(false)
+            if (data.evaluation) {
+              setLastEvaluation(data.evaluation)
+            }
+            dispatch(setExercise(data.exercise))
+            dispatch(
+              setBotState({
+                state: data.evaluation?.passed ? "SPEAKING" : "THINKING",
+                message: data.exercise.prompt,
+              }),
+            )
+            break
+
+          case "SESSION_TIMEOUT":
+            setIsSubmitting(false)
+            dispatch(setLayoutMode("SINGLE_COLUMN"))
+            dispatch(setBotState({ state: "SPEAKING", message: data.message }))
+            break
+
+          case "TERMINATE_SUCCESS":
+            dispatch(endSession())
+            navigate({ to: "/dashboard" })
+            break
+
+          default:
+            break
+        }
+      } catch (err) {
+        console.error("Error al procesar mensaje de WebSocket:", err)
+      }
+    }
+
+    socket.onerror = (err) => {
+      console.error("[WebSocket Error]", err)
+    }
+
+    socket.onclose = () => {
+      console.log("[WebSocket] Conexión cerrada.")
+    }
+
+    return () => {
+      if (
+        socket.readyState === WebSocket.OPEN ||
+        socket.readyState === WebSocket.CONNECTING
+      ) {
+        socket.close()
+      }
+    }
+  }, [id, dispatch, navigate, tech])
+
+  const handleUserReady = () => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify({ type: "USER_READY" }))
+      dispatch(startTimer())
+      dispatch(
+        setBotState({
+          state: "THINKING",
+          message: "Generando ejercicio adaptativo a tu perfil...",
+        }),
+      )
+    }
+  }
+
+  const handleCodeSubmit = (code: string) => {
+    if (
+      !currentExercise ||
+      !ws.current ||
+      ws.current.readyState !== WebSocket.OPEN
+    )
+      return
+    setIsSubmitting(true)
+    dispatch(
+      setBotState({
+        state: "THINKING",
+        message: "Analizando y validando tu solución...",
+      }),
+    )
+
+    ws.current.send(
+      JSON.stringify({
+        type: "SUBMIT_ANSWER",
+        code,
+        exercise_id: currentExercise.id,
+        session_elapsed_seconds: elapsedSeconds,
+        time_taken_seconds: 30,
+        prompt: currentExercise.prompt,
+      }),
+    )
+  }
+
+  const handleCloseSession = () => {
+    if (ws.current && ws.current.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify({ type: "CLOSE_SESSION" }))
+    } else {
+      navigate({ to: "/dashboard" })
+    }
+    dispatch(endSession())
+  }
+
+  const remainingSeconds = Math.max(0, 1800 - elapsedSeconds)
+  const minutes = Math.floor(remainingSeconds / 60)
+  const seconds = remainingSeconds % 60
+  const formattedTime = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+
+  return (
+    <div className="flex h-screen w-full flex-col bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      {/* Top Header Bar */}
+      <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/90 px-6 backdrop-blur">
+        <div className="flex items-center gap-4">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-slate-400 hover:text-slate-100 hover:bg-slate-800"
+          >
+            <Link to="/dashboard">
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              Dashboard
+            </Link>
+          </Button>
+
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="font-semibold text-sm">
+              {sessionData?.title || "Evaluación Adaptativa"}
+            </span>
+            <Badge
+              variant="outline"
+              className="border-primary/40 bg-primary/10 text-primary text-xs uppercase font-mono tracking-wider"
+            >
+              {tech}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="border-slate-700 bg-slate-800 text-[11px] text-slate-300"
+            >
+              <Sparkles className="mr-1 h-3 w-3" />
+              Motor Elo
+            </Badge>
+          </div>
+        </div>
+
+        {/* 30-Minute Countdown Timer */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 font-mono text-sm shadow-inner">
+            <Clock className="h-4 w-4 text-amber-400" />
+            <span className="text-slate-400 text-xs">Tiempo:</span>
+            <span
+              className={
+                remainingSeconds < 300
+                  ? "text-red-400 font-bold"
+                  : "text-amber-400 font-bold"
+              }
+            >
+              {formattedTime}
+            </span>
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleCloseSession}
+            className="text-xs text-slate-400 hover:text-red-400 hover:bg-red-950/20"
+          >
+            <LogOut className="mr-1.5 h-3.5 w-3.5" />
+            Salir
+          </Button>
+        </div>
+      </header>
+
+      {/* Main Dynamic View (Single Column vs Split Screen) */}
+      <main className="flex-1 overflow-hidden p-4 md:p-6">
+        {layoutMode === "SINGLE_COLUMN" ? (
+          /* Modo Columna Única (Ready Check & Wrap-up) */
+          <div className="flex h-full w-full flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-8 animate-in fade-in duration-500">
+            <div className="relative flex items-center justify-center">
+              <VoiceOrb state={botState} size={240} />
+            </div>
+
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900 px-3.5 py-1 text-xs text-slate-400">
+                <span className="h-2 w-2 rounded-full bg-blue-500 animate-ping" />
+                <span>Asistente Adaptativo • {botState}</span>
+              </div>
+              <p className="text-xl md:text-2xl font-medium text-slate-200 leading-relaxed">
+                {botMessage ||
+                  "Conectando con el asistente de evaluación técnica..."}
+              </p>
+            </div>
+
+            {elapsedSeconds === 0 && !sessionEnded && (
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleUserReady}
+                className="h-12 px-8 text-base font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/25 transition-all transform hover:scale-105"
+              >
+                ¡Estoy Listo para Comenzar!
+              </Button>
+            )}
+
+            {(elapsedSeconds >= 1800 || sessionEnded) && (
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleCloseSession}
+                className="h-12 px-8 text-base font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-500/25 transition-all transform hover:scale-105"
+              >
+                Finalizar y Retornar al Dashboard
+              </Button>
+            )}
+          </div>
+        ) : (
+          /* Modo Pantalla Dividida (Split Screen Didáctico) */
+          <div className="grid h-full w-full grid-cols-1 gap-6 lg:grid-cols-12 animate-in fade-in duration-500">
+            {/* Subsección Izquierda: Bot de Voz y Retroalimentación Didáctica */}
+            <div className="flex flex-col items-center justify-between rounded-xl border border-slate-800 bg-slate-900/40 p-6 shadow-xl lg:col-span-5 overflow-y-auto">
+              <div className="flex w-full flex-col items-center space-y-4">
+                <div className="py-2">
+                  <VoiceOrb state={botState} size={150} />
+                </div>
+
+                <div className="w-full space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+                      Instrucción del Tutor
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="border-slate-700 bg-slate-800 text-[11px] text-slate-300"
+                    >
+                      Nivel {currentExercise?.difficulty || 1.0}
+                    </Badge>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4 text-sm text-slate-200 leading-relaxed shadow-inner">
+                    {botMessage}
+                  </div>
+                </div>
+              </div>
+
+              {/* Status footer pill */}
+              <div className="mt-4 flex w-full items-center justify-between text-xs text-slate-500 pt-3 border-t border-slate-800/80">
+                <span className="flex items-center gap-1.5">
+                  <Terminal className="h-3.5 w-3.5 text-blue-400" />
+                  id: {currentExercise?.id || "waiting"}
+                </span>
+                <span>Estado: {botState}</span>
+              </div>
+            </div>
+
+            {/* Subsección Derecha: Workspace de Resolución de Código */}
+            <div className="flex h-full flex-col lg:col-span-7">
+              <CodeEditorPanel
+                initialCode={currentExercise?.initialCode || ""}
+                onSubmit={handleCodeSubmit}
+                isSubmitting={isSubmitting}
+                technology={tech}
+                lastEvaluation={lastEvaluation}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
