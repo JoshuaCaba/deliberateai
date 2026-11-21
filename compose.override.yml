@@ -1,9 +1,8 @@
 services:
-
   proxy:
     image: traefik:v3.7
     ports:
-      - "80:80"
+      - "8081:80"
       - "8090:8080"
     # Duplicate the command from compose.yml to add --api.insecure=true
     command:
@@ -25,7 +24,7 @@ services:
       - --api.insecure=true
   db:
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
   adminer:
     ports:
