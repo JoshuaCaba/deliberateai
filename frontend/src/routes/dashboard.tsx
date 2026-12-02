@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import useAuth, { isLoggedIn } from "@/hooks/useAuth";
 import useCustomToast from "@/hooks/useCustomToast";
+import { DitherOrb } from "@/registry/orbe/dither-orb/dither-orb";
 
 export const Route = createFileRoute("/dashboard")({
   beforeLoad: async () => {
@@ -105,6 +106,9 @@ function DashboardPage() {
                 <p className="text-lg text-muted-foreground">
                   What do you want to learn today?
                 </p>
+              </div>
+              <div className="space-y-4">
+                <DitherOrb />
               </div>
 
               {/* Input for starting a new learning session */}
