@@ -1,12 +1,23 @@
-"use client";
-import { useState } from "react";
-import type { OrbState } from "@/registry/lib/orb-state";
-import { useAudioLevel } from "@/registry/lib/use-audio-level";
-import { DitherOrb } from "@/registry/orbe/dither-orb/dither-orb";
+"use client"
+import type { OrbState } from "@/registry/lib/orb-state"
+import { useAudioLevel } from "@/registry/lib/use-audio-level"
+import { DitherOrb } from "@/registry/orbe/dither-orb/dither-orb"
 
-export function VoiceOrb() {
-  const [state, setState] = useState<OrbState>("idle");
-  const { levelRef } = useAudioLevel(state === "listening");
+interface VoiceOrbProps {
+  state?: OrbState
+  size?: number
+  className?: string
+}
 
-  return <DitherOrb state={state} levelRef={levelRef} />;
+export function VoiceOrb({ state = "idle", size, className }: VoiceOrbProps) {
+  const { levelRef } = useAudioLevel(state === "listening")
+
+  return (
+    <DitherOrb
+      state={state}
+      size={size}
+      levelRef={levelRef}
+      className={`${className}`}
+    />
+  )
 }

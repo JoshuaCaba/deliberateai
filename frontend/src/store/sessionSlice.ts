@@ -42,6 +42,11 @@ export const sessionSlice = createSlice({
     ) => {
       state.sessionId = action.payload.sessionId
       state.technology = action.payload.technology
+      state.layoutMode = "SINGLE_COLUMN"
+      state.botState = "IDLE"
+      state.botMessage = ""
+      state.currentExercise = null
+      state.isTimerActive = false
       state.sessionEnded = false
       state.elapsedSeconds = 0
     },

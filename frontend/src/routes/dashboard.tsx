@@ -21,9 +21,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useOrbTransition } from "@/components/Session/OrbTransitionProvider";
 import useAuth, { isLoggedIn } from "@/hooks/useAuth";
 import useCustomToast from "@/hooks/useCustomToast";
-import { DitherOrb } from "@/registry/orbe/dither-orb/dither-orb";
+import { usePosition } from "@/hooks/usePosition";
 
 export const Route = createFileRoute("/dashboard")({
   beforeLoad: async () => {
@@ -44,12 +45,23 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardPage() {
+  const { ref: dashboardOrbTargetRef, position: dashboardOrbPosition } =
+    usePosition();
+  const { reportDashboardPosition, beginSession } = useOrbTransition();
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showErrorToast } = useCustomToast();
   const [topicInput, setTopicInput] = React.useState("");
-  // REMOVE
+  const [pendingSessionId, setPendingSessionId] = React.useState<string | null>(
+    null,
+  );
+
+  React.useEffect(() => {
+    if (dashboardOrbPosition) {
+      reportDashboardPosition(dashboardOrbPosition);
+    }
+  }, [dashboardOrbPosition, reportDashboardPosition]);
 
   const { data: sessionsData, isLoading: isLoadingSessions } = useQuery({
     queryKey: ["sessions"],
@@ -70,13 +82,11 @@ function DashboardPage() {
     },
     onSuccess: (newSession) => {
       queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      // Route to /s/${id} as requested
-      navigate({
-        to: "/s/$id",
-        params: { id: newSession.id },
-      });
+      beginSession();
+      setPendingSessionId(newSession.id);
     },
     onError: (err: Error) => {
+      ``;
       showErrorToast(err.message || "Failed to create learning session");
     },
   });
@@ -90,7 +100,25 @@ function DashboardPage() {
   const displayName = user?.full_name || user?.email || "Learner";
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div
+      className={`flex min-h-screen flex-col bg-background relative ${
+        pendingSessionId ? "dashboard-transition-out" : ""
+      }`}
+      onAnimationEnd={(event) => {
+        if (
+          event.target !== event.currentTarget ||
+          event.animationName !== "dashboard-fade-out" ||
+          !pendingSessionId
+        ) {
+          return;
+        }
+
+        navigate({
+          to: "/s/$id",
+          params: { id: pendingSessionId },
+        });
+      }}
+    >
       <AppNavbar />
 
       <main className="flex-1 px-6 py-10 md:px-12 lg:px-16">
@@ -99,16 +127,21 @@ function DashboardPage() {
           <div className="flex justify-center items-center grid grid-cols-1 gap-12 lg:grid-cols-12">
             {/* First Column */}
             <div className="flex flex-col justify-start lg:col-span-7 lg:border-r lg:border-border lg:pr-12">
-              <div className="space-y-4">
-                <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
-                  Welcome Back {displayName}!
-                </h1>
-                <p className="text-lg text-muted-foreground">
-                  What do you want to learn today?
-                </p>
-              </div>
-              <div className="space-y-4">
-                <DitherOrb />
+              <div className="flex flex-row">
+                <div className="space-y-4 flex flex-col justify-center">
+                  <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
+                    Welcome Back {displayName}!
+                  </h1>
+                  <p className="text-lg text-muted-foreground">
+                    What do you want to learn today?
+                  </p>
+                </div>
+                {/* Target box for the root-owned orb. */}
+                <div
+                  className="h-32 w-32 shrink-0"
+                  ref={dashboardOrbTargetRef}
+                  aria-hidden="true"
+                />
               </div>
 
               {/* Input for starting a new learning session */}
